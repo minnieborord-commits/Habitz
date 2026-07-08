@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Habit Tracker</title>
+<style>
+    :root {
+        --bg-color: #121212;
+        --card-bg: #1e1e1e;
+        --text-main: #ffffff;
+        --text-muted: #a0a0a0;
+        
+        /* System Colors */
+        --accent: #4caf50;
+        --edit-accent: #ff9800;
+        
+        /* Category Colors */
+        --theme-Home: #4FC3F7;       /* Blue */
+        --theme-Work: #FF8A65;       /* Coral */
+        --theme-Community: #FFD54F;  /* Amber */
+        --theme-Me: #BA68C8;         /* Purple */
+    }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        box-sizing: border-box;
+    }
+    .dashboard {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        background-color: var(--card-bg);
+        padding: 15px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .stat-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .stat-label {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 5px;
+    }
+    .stat-value {
+        font-size: 1.5rem;
+        font-weight: bold;
+        transition: color 0.3s ease;
+    }
+    #val-today { font-size: 2.2rem; }
+    .score-beaten { color: var(--accent); }
+
+    /* Layout Containers */
+    .view-container {
+        display: none;
+        flex-direction: column;
+        flex-shrink: 0;
+    }
+    .view-active { display: flex; }
+
+    /* Grid Layouts */
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+    }
+    
+    /* Category Buttons on Main Screen */
+    .cat-btn {
+        background-color: var(--card-bg);
+        border: 2px solid transparent;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        font-size: 1.4rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: transform 0.1s;
+    }
+    .cat-btn:active { transform: scale(0.95); }
+    .cat-subtotal {
+        font-size: 1rem;
+        margin-top: 8px;
+        font-weight: bold;
+    }
+
+    /* Assigning colors to main category buttons */
+    .cat-btn.theme-Home { border-color: var(--theme-Home); }
+    .cat-btn.theme-Home .cat-subtotal { color: var(--theme-Home); }
+    
+    .cat-btn.theme-Work { border-color: var(--theme-Work); }
+    .cat-btn.theme-Work .cat-subtotal { color: var(--theme-Work); }
+    
+    .cat-btn.theme-Community { border-color: var(--theme-Community); }
+    .cat-btn.theme-Community .cat-subtotal { color: var(--theme-Community); }
+    
+    .cat-btn.theme-Me { border-color: var(--theme-Me); }
+    .cat-btn.theme-Me .cat-subtotal { color: var(--theme-Me); }
+
+    /* Habit Buttons inside Categories */
+    .habit-btn {
+        background-color: var(--card-bg);
+        border: 2px solid transparent;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 15px;
+        transition: transform 0.1s, border-color 0.2s;
+    }
+    .habit-btn:active { transform: scale(0.95); }
+    
+    .habit-name { font-size: 1.1rem; margin-bottom: 8px; text-align: center; }
+    .habit-inc-label { font-size: 0.8rem; color: var(--text-muted); font-weight: normal; }
+    .habit-score { font-size: 1.8rem; font-weight: bold; }
+
+    /* Dynamically color habits based on which category is open */
+    #view-category.theme-Home .habit-btn { border-color: var(--theme-Home); }
+    #view-category.theme-Home .habit-score { color: var(--theme-Home); }
+    
+    #view-category.theme-Work .habit-btn { border-color: var(--theme-Work); }
+    #view-category.theme-Work .habit-score { color: var(--theme-Work); }
+    
+    #view-category.theme-Community .habit-btn { border-color: var(--theme-Community); }
+    #view-category.theme-Community .habit-score { color: var(--theme-Community); }
+    
+    #view-category.theme-Me .habit-btn { border-color: var(--theme-Me); }
+    #view-category.theme-Me .habit-score { color: var(--theme-Me); }
+    
+    /* Edit Mode Override */
+    .edit-mode .habit-btn { 
+        border-color: var(--edit-accent) !important; 
+        border-style: dashed;
+    }
+
+    /* Controls & Headers */
+    .view-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    .back-btn {
+        background: none;
+        border: none;
+        color: var(--text-main);
+        font-size: 1.1rem;
+        padding: 10px 15px 10px 0;
+        cursor: pointer;
+    }
+    .cat-title {
+        font-size: 1.4rem;
+        font-weight: bold;
+        margin-left: auto;
+        margin-right: auto;
+        padding-right: 40px; 
+    }
+    .controls {
+        display: flex;
+        justify-content: center;
+        gap: 15px; 
+    }
+    .global-controls {
+        margin-top: auto; /* Pushes the undo/edit buttons to the very bottom */
+        padding-top: 20px;
+    }
+    button.action-btn {
+        background-color: var(--card-bg);
+        color: var(--text-main);
+        border: 1px solid #333;
+        border-radius: 8px;
+        padding: 12px 25px;
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+    button.edit-active {
+        background-color: var(--edit-accent);
+        color: #000;
+        border-color: var(--edit-accent);
+    }
+    .send-btn {
+        background-color: var(--accent);
+        color: #000;
+        font-weight: bold;
+        width: 100%;
+        border: none;
+        border-radius: 8px;
+        padding: 15px;
+        font-size: 1.2rem;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="stat-box">
+        <span class="stat-label">Last Entry</span>
+        <span class="stat-value" id="val-yesterday">0</span>
+    </div>
+    <div class="stat-box">
+        <span class="stat-label">Current</span>
+        <span class="stat-value" id="val-today">0</span>
+    </div>
+    <div class="stat-box">
+        <span class="stat-label">Last 7 Avg</span>
+        <span class="stat-value" id="val-weekly">0</span>
+    </div>
+</div>
+
+<div id="view-main" class="view-container view-active">
+    <div class="grid" id="category-grid">
+        <!-- Categories injected via JS -->
+    </div>
+    <div class="controls" style="margin-top: 25px;">
+        <button id="end-day-btn" class="send-btn">End Day & Send Data</button>
+    </div>
+</div>
+
+<div id="view-category" class="view-container">
+    <div class="view-header">
+        <button class="back-btn" id="back-btn">← Cancel</button>
+        <div class="cat-title" id="current-cat-title">Category</div>
+    </div>
+    <div class="grid" id="habit-grid">
+        <!-- Habits injected via JS -->
+    </div>
+</div>
+
+<!-- Global Controls (Always visible at the bottom) -->
+<div class="controls global-controls">
+    <button class="action-btn" id="undo-btn">Undo</button>
+    <button class="action-btn" id="edit-toggle">Edit Layout</button>
+</div>
+
+<script>
+    const categoriesList = ["Home", "Work", "Community", "Me"];
+    
+    const defaultState = {
+        history: [],
+        categories: {}
+    };
+    categoriesList.forEach(cat => {
+        defaultState.categories[cat] = Array(6).fill().map((_, i) => ({ 
+            name: `${cat} Habit ${i + 1}`, score: 0, increment: 1 
+        }));
+    });
+
+    let state = JSON.parse(localStorage.getItem('habitAppV2')) || defaultState;
+    
+    let isEditMode = false;
+    let undoStack = []; 
+    let activeCategory = null;
+
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwAF3-DDYQ-De1IZN7AVM49m4FpNKM7pKKd5zxqm4MGa_z5mLfKQmLahBTq40HRVYyUFg/exec";
+
+    function getGlobalTotal() {
+        let total = 0;
+        for (let cat in state.categories) {
+            total += state.categories[cat].reduce((sum, h) => sum + parseFloat(h.score), 0);
+        }
+        return total;
+    }
+
+    function getCategoryTotal(catName) {
+        return state.categories[catName].reduce((sum, h) => sum + parseFloat(h.score), 0);
+    }
+
+    function saveState() {
+        localStorage.setItem('habitAppV2', JSON.stringify(state));
+    }
+
+    function syncToGoogleSheets(dateStr, totalsObj, globalTotal, weeklyAvg, happinessScore) {
+        const payload = {
+            date: dateStr,
+            home: totalsObj["Home"],
+            work: totalsObj["Work"],
+            community: totalsObj["Community"],
+            me: totalsObj["Me"],
+            total: globalTotal,
+            weeklyAvg: weeklyAvg,
+            happiness: happinessScore
+        };
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors', 
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).then(() => console.log("Sync triggered")).catch(e => console.error(e));
+    }
+
+    document.getElementById('end-day-btn').onclick = () => {
+        if (confirm("Send data to the spreadsheet and reset all scores to zero?")) {
+            
+            let happinessInput = prompt("On a scale of 1 to 10, how happy do you feel today?");
+            
+            if (happinessInput === null) {
+                return;
+            }
+            
+            let happinessScore = parseInt(happinessInput, 10);
+            if (isNaN(happinessScore) || happinessScore < 1 || happinessScore > 10) {
+                alert("Please enter a valid number between 1 and 10 to continue.");
+                return; 
+            }
+
+            const globalTotal = getGlobalTotal();
+            
+            state.history.push(globalTotal);
+            if (state.history.length > 7) state.history.shift();
+
+            const sumHistory = state.history.reduce((a, b) => a + parseFloat(b), 0);
+            const weeklyAvg = (sumHistory / state.history.length).toFixed(1);
+
+            const totalsObj = {
+                "Home": getCategoryTotal("Home"),
+                "Work": getCategoryTotal("Work"),
+                "Community": getCategoryTotal("Community"),
+                "Me": getCategoryTotal("Me")
+            };
+
+            const dateStr = new Date().toLocaleString();
+            
+            syncToGoogleSheets(dateStr, totalsObj, globalTotal, weeklyAvg, happinessScore);
+
+            for (let cat in state.categories) {
+                state.categories[cat].forEach(h => h.score = 0);
+            }
+            undoStack = [];
+            saveState();
+            renderMain();
+            updateDashboard();
+            
+            alert("Data sent and scores reset!");
+        }
+    };
+
+    function updateDashboard() {
+        const globalTotal = getGlobalTotal();
+        const yesterdayTotal = state.history.length > 0 ? parseFloat(state.history[state.history.length - 1]) : 0;
+        
+        const sumHistory = state.history.reduce((a, b) => a + parseFloat(b), 0);
+        const weeklyAvg = state.history.length > 0 ? (sumHistory / state.history.length).toFixed(1) : 0;
+
+        const todayEl = document.getElementById('val-today');
+        todayEl.innerText = Number.isInteger(globalTotal) ? globalTotal : globalTotal.toFixed(1);
+        document.getElementById('val-yesterday').innerText = yesterdayTotal;
+        document.getElementById('val-weekly').innerText = weeklyAvg;
+
+        if (globalTotal > yesterdayTotal && yesterdayTotal > 0) {
+            todayEl.classList.add('score-beaten');
+        } else {
+            todayEl.classList.remove('score-beaten');
+        }
+    }
+
+    function switchView(viewId) {
+        document.getElementById('view-main').classList.remove('view-active');
+        document.getElementById('view-category').classList.remove('view-active');
+        document.getElementById(viewId).classList.add('view-active');
+    }
+
+    function renderMain() {
+        const grid = document.getElementById('category-grid');
+        grid.innerHTML = '';
+        
+        categoriesList.forEach(cat => {
+            const btn = document.createElement('div');
+            btn.className = `cat-btn theme-${cat}`;
+            
+            const catTotal = getCategoryTotal(cat);
+            const displayTotal = Number.isInteger(catTotal) ? catTotal : catTotal.toFixed(1);
+            
+            btn.innerHTML = `
+                ${cat}
+                <div class="cat-subtotal">${displayTotal} pt</div>
+            `;
+            btn.onclick = () => openCategory(cat);
+            grid.appendChild(btn);
+        });
+        updateDashboard();
+    }
+
+    function openCategory(catName) {
+        activeCategory = catName;
+        
+        const titleEl = document.getElementById('current-cat-title');
+        titleEl.innerText = catName;
+        titleEl.style.color = `var(--theme-${catName})`;
+
+        document.getElementById('view-main').classList.remove('view-active');
+
+        const viewContainer = document.getElementById('view-category');
+        viewContainer.className = `view-container view-active theme-${catName}`;
+
+        renderCategoryHabits();
+    }
+
+    document.getElementById('back-btn').onclick = () => {
+        activeCategory = null;
+        renderMain();
+        switchView('view-main');
+    };
+
+    function renderCategoryHabits() {
+        if (!activeCategory) return;
+        
+        const grid = document.getElementById('habit-grid');
+        grid.innerHTML = '';
+        
+        state.categories[activeCategory].forEach((habit, index) => {
+            const btn = document.createElement('div');
+            btn.className = 'habit-btn';
+            
+            const displayScore = Number.isInteger(habit.score) ? habit.score : habit.score.toFixed(1);
+            const incValue = parseFloat(habit.increment);
+            const displayInc = Number.isInteger(incValue) ? incValue : incValue.toFixed(1);
+            
+            btn.innerHTML = `
+                <div class="habit-name">
+                    ${habit.name} <br>
+                    <span class="habit-inc-label">(+${displayInc})</span>
+                </div>
+                <div class="habit-score">${displayScore}</div>
+            `;
+            
+            btn.onclick = () => handleHabitClick(index);
+            grid.appendChild(btn);
+        });
+        updateDashboard();
+    }
+
+    function handleHabitClick(index) {
+        if (isEditMode) {
+            const currentHabit = state.categories[activeCategory][index];
+            const newName = prompt("Edit habit name (leave blank to keep current):", currentHabit.name);
+            if (newName !== null && newName.trim() !== "") {
+                currentHabit.name = newName.trim();
+            }
+            
+            const newInc = prompt(`How many points should one click add?\n(Current: ${currentHabit.increment})`, currentHabit.increment);
+            if (newInc !== null && newInc.trim() !== "" && !isNaN(newInc)) {
+                currentHabit.increment = parseFloat(newInc);
+            }
+            
+            saveState();
+            renderCategoryHabits();
+            renderMain(); 
+        } else {
+            // Normal interaction mode
+            const currentHabit = state.categories[activeCategory][index];
+            const inc = parseFloat(currentHabit.increment);
+            currentHabit.score += inc;
+            undoStack.push({ category: activeCategory, index: index, amount: inc });
+            
+            saveState();
+            
+            // Auto-return immediately after clicking a habit
+            activeCategory = null;
+            renderMain();
+            switchView('view-main');
+        }
+    }
+
+    document.getElementById('edit-toggle').onclick = (e) => {
+        isEditMode = !isEditMode;
+        e.target.classList.toggle('edit-active');
+        document.body.classList.toggle('edit-mode');
+        e.target.innerText = isEditMode ? "Done Editing" : "Edit Layout";
+    };
+
+    document.getElementById('undo-btn').onclick = () => {
+        if (undoStack.length > 0) {
+            const lastAction = undoStack.pop();
+            const habitToUndo = state.categories[lastAction.category][lastAction.index];
+            
+            habitToUndo.score = Math.max(0, habitToUndo.score - lastAction.amount);
+            saveState();
+            
+            if (activeCategory === lastAction.category) {
+                renderCategoryHabits();
+            } else {
+                updateDashboard();
+            }
+            
+            renderMain();
+        } else {
+            const btn = document.getElementById('undo-btn');
+            const originalText = btn.innerText;
+            btn.innerText = "Nothing to undo";
+            setTimeout(() => btn.innerText = originalText, 1000);
+        }
+    };
+
+    renderMain();
+
+</script>
+</body>
+</html>
